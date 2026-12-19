@@ -91,7 +91,7 @@
   .gainval{font-size:20px;font-weight:700;color:var(--txt)}
   input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:34px;background:transparent;margin:4px 0 0}
   input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:99px;
-    background:linear-gradient(90deg,var(--accent) 0%,var(--accent) var(--p,36.7%),#252b3e var(--p,36.7%))}
+    background:linear-gradient(90deg,var(--accent) 0%,var(--accent) var(--p,33.3%),#252b3e var(--p,33.3%))}
   input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;border-radius:50%;
     background:#fff;margin-top:-10px;box-shadow:0 2px 8px rgba(0,0,0,.5)}
   .ticks{display:flex;justify-content:space-between;font-size:11px;color:var(--off);margin-top:2px}
@@ -158,8 +158,8 @@
   </div>
 
   <div class="card">
-    <div class="gainhead"><h2 style="margin:0">ความดังไมค์</h2><span class="gainval" id="gainVal">110%</span></div>
-    <input type="range" id="gain" min="0" max="300" step="5" value="110" aria-label="ความดังไมค์">
+    <div class="gainhead"><h2 style="margin:0">ความดังไมค์</h2><span class="gainval" id="gainVal">100%</span></div>
+    <input type="range" id="gain" min="0" max="300" step="5" value="100" aria-label="ความดังไมค์">
     <div class="ticks"><span>0%</span><span>100%</span><span>200%</span><span>300%</span></div>
     <div class="tip" id="gainTip" style="display:none">ถ้าเสียงหอน ให้ลดความดังลงหรือหันลำโพงออกห่างจากปาก</div>
   </div>
@@ -176,15 +176,15 @@
   <div class="card">
     <h2>กันเสียงหอน</h2>
     <div class="toggle">
-      <div><div class="t">ตัดเสียงสะท้อน</div><div class="note">ถ้าเสียงเบาเกินไปบน iPhone ลองปิดตัวนี้</div></div>
-      <label class="sw"><input type="checkbox" id="tgEcho" checked><span></span></label>
+      <div><div class="t">ตัดเสียงสะท้อน</div><div class="note">ปิดไว้เพื่อให้เสียงออกลำโพงใหญ่และดีเลย์ต่ำสุด (เปิดเฉพาะเมื่อเสียงหอน)</div></div>
+      <label class="sw"><input type="checkbox" id="tgEcho"><span></span></label>
     </div>
     <div class="toggle">
-      <div><div class="t">ลดเสียงรบกวน</div></div>
-      <label class="sw"><input type="checkbox" id="tgNoise" checked><span></span></label>
+      <div><div class="t">ลดเสียงรบกวน</div><div class="note">ปิดไว้เพื่อให้เสียงออกลำโพงใหญ่และดีเลย์ต่ำสุด (เปิดเฉพาะเมื่อเสียงหอน)</div></div>
+      <label class="sw"><input type="checkbox" id="tgNoise"><span></span></label>
     </div>
     <div class="toggle">
-      <div><div class="t">กรองเสียงทุ้มกันหอน</div><div class="note">ตัดเสียงทุ้มต่ำกว่าประมาณ 140 Hz ที่มักทำให้หอน</div></div>
+      <div><div class="t">ลดเสียงก้อง / กันเสียงหอน</div><div class="note">ตัดความถี่ก้อง: กรองเสียงทุ้มต่ำกว่า 180 Hz และเสียงแหลมสูงเกินช่วงเสียงพูด ช่วยลดเสียงก้องในห้องและเสียงหอน</div></div>
       <label class="sw"><input type="checkbox" id="tgHp" checked><span></span></label>
     </div>
   </div>
@@ -278,61 +278,77 @@
     return buf;
   }
 
+  var HP_ON = 180;      // voice-band high-pass
+  var LP_ON = 7500;     // voice-band low-pass
+  var HALL_WET = 0.12;  // subtle reverb
+
+  function makeClipCurve() {
+    var n = 2048, curve = new Float32Array(n), k = 1.6, norm = Math.tanh(k);
+    for (var i = 0; i < n; i++) {
+      var x = (i / (n - 1)) * 2 - 1;
+      // linear for normal levels, smooth tanh soft-clip near the top
+      var a = Math.abs(x);
+      var y = a < 0.7 ? a : 0.7 + 0.3 * Math.tanh((a - 0.7) / 0.3 * k) / norm;
+      curve[i] = x < 0 ? -y : y;
+    }
+    return curve;
+  }
+
+  function safeDisconnect(node, target) {
+    if (!node) return;
+    try { if (target) node.disconnect(target); else node.disconnect(); } catch (e) {}
+  }
+
   function buildGraph(ac, mediaStream) {
     var source = ac.createMediaStreamSource(mediaStream);
 
     var hp = ac.createBiquadFilter();
     hp.type = 'highpass';
-    hp.frequency.value = tgHp.checked ? 140 : 20;
+    hp.frequency.value = tgHp.checked ? HP_ON : 10;
     hp.Q.value = 0.707;
 
-    // preset EQ
-    var lowCut = ac.createBiquadFilter();   // megaphone: thin out lows
-    lowCut.type = 'highpass'; lowCut.frequency.value = 20;
-    var mid = ac.createBiquadFilter();      // megaphone: mid boost
-    mid.type = 'peaking'; mid.frequency.value = 1800; mid.Q.value = 1.1; mid.gain.value = 0;
-    var topCut = ac.createBiquadFilter();   // megaphone: tame harsh highs
-    topCut.type = 'lowpass'; topCut.frequency.value = 20000;
+    var lp = ac.createBiquadFilter();   // voice-band low-pass (cuts hiss / harsh highs)
+    lp.type = 'lowpass';
+    lp.frequency.value = tgHp.checked ? LP_ON : 22000;
+    lp.Q.value = 0.707;
 
-    var dry = ac.createGain(); dry.gain.value = 1;
+    // megaphone EQ (only inserted into the path when the preset is selected)
+    var lowCut = ac.createBiquadFilter();
+    lowCut.type = 'highpass'; lowCut.frequency.value = 450;
+    var mid = ac.createBiquadFilter();
+    mid.type = 'peaking'; mid.frequency.value = 1800; mid.Q.value = 1.1; mid.gain.value = 9;
+    var topCut = ac.createBiquadFilter();
+    topCut.type = 'lowpass'; topCut.frequency.value = 4500;
+
+    // hall reverb branch (created but NOT connected until the preset is selected)
     var conv = ac.createConvolver();
-    conv.buffer = makeImpulse(ac, 1.8, 3.2);
-    var wet = ac.createGain(); wet.gain.value = 0;
+    conv.normalize = true;
+    conv.buffer = makeImpulse(ac, 0.35, 4.0);
+    var wet = ac.createGain(); wet.gain.value = HALL_WET;
     var preConv = ac.createBiquadFilter();
-    preConv.type = 'highpass'; preConv.frequency.value = 250;
+    preConv.type = 'highpass'; preConv.frequency.value = 300;
 
-    var sum = ac.createGain();
+    var gain = ac.createGain(); gain.gain.value = 0; // set by applyOutput
 
-    var gain = ac.createGain(); gain.gain.value = 0; // fades in via applyOutput
+    var shaper = ac.createWaveShaper();   // zero-latency soft clipper
+    shaper.curve = makeClipCurve();
+    shaper.oversample = 'none';
 
-    var limiter = ac.createDynamicsCompressor();
-    limiter.threshold.value = -3;
-    limiter.knee.value = 0;
-    limiter.ratio.value = 20;
-    limiter.attack.value = 0.002;
-    limiter.release.value = 0.12;
-
-    var analyser = ac.createAnalyser();
+    var analyser = ac.createAnalyser();   // parallel tap only
     analyser.fftSize = 1024;
     analyser.smoothingTimeConstant = 0.6;
 
     source.connect(hp);
-    hp.connect(lowCut);
+    hp.connect(lp);
     lowCut.connect(mid);
     mid.connect(topCut);
-    topCut.connect(dry);
-    dry.connect(sum);
-    topCut.connect(preConv);
-    preConv.connect(conv);
-    conv.connect(wet);
-    wet.connect(sum);
-    sum.connect(gain);
-    gain.connect(limiter);
-    limiter.connect(analyser);
-    analyser.connect(ac.destination);
+    gain.connect(shaper);
+    shaper.connect(ac.destination);
+    shaper.connect(analyser);
 
-    nodes = { source: source, hp: hp, lowCut: lowCut, mid: mid, topCut: topCut, dry: dry,
-              conv: conv, wet: wet, gain: gain, limiter: limiter, analyser: analyser, sum: sum, preConv: preConv };
+    nodes = { source: source, hp: hp, lp: lp, lowCut: lowCut, mid: mid, topCut: topCut,
+              conv: conv, wet: wet, preConv: preConv, gain: gain, shaper: shaper, analyser: analyser,
+              megaOn: false, hallOn: false };
     applyPreset();
     applyOutput(false);
   }
@@ -353,20 +369,45 @@
     setParam(nodes.gain.gain, isAudible() ? g : 0, smooth !== false && isAudible());
   }
 
+  // Rewire the path between lp and gain for the current preset.
   function applyPreset() {
-    if (!nodes || !ctx) return;
-    var t = ctx.currentTime;
+    if (!nodes) return;
+    var n = nodes;
     var mega = preset === 'megaphone', hall = preset === 'hall';
-    nodes.lowCut.frequency.setTargetAtTime(mega ? 450 : 20, t, 0.02);
-    nodes.mid.gain.setTargetAtTime(mega ? 9 : 0, t, 0.02);
-    nodes.topCut.frequency.setTargetAtTime(mega ? 4500 : 20000, t, 0.02);
-    nodes.wet.gain.setTargetAtTime(hall ? 0.32 : 0, t, 0.03);
-    nodes.dry.gain.setTargetAtTime(hall ? 0.95 : 1, t, 0.03);
+
+    // detach everything between lp and gain, and the reverb branch
+    safeDisconnect(n.lp, n.gain);
+    safeDisconnect(n.lp, n.lowCut);
+    safeDisconnect(n.topCut, n.gain);
+    safeDisconnect(n.lp, n.preConv);
+    safeDisconnect(n.preConv, n.conv);
+    safeDisconnect(n.conv, n.wet);
+    safeDisconnect(n.wet, n.gain);
+    n.megaOn = false; n.hallOn = false;
+
+    if (mega) {
+      n.lp.connect(n.lowCut);
+      n.topCut.connect(n.gain);
+      n.megaOn = true;
+    } else {
+      // short dry path
+      n.lp.connect(n.gain);
+    }
+
+    if (hall) {
+      n.lp.connect(n.preConv);
+      n.preConv.connect(n.conv);
+      n.conv.connect(n.wet);
+      n.wet.connect(n.gain);
+      n.hallOn = true;
+    }
   }
 
   function applyHighpass() {
     if (!nodes || !ctx) return;
-    nodes.hp.frequency.setTargetAtTime(tgHp.checked ? 140 : 20, ctx.currentTime, 0.02);
+    var t = ctx.currentTime;
+    nodes.hp.frequency.setTargetAtTime(tgHp.checked ? HP_ON : 10, t, 0.02);
+    nodes.lp.frequency.setTargetAtTime(tgHp.checked ? LP_ON : 22000, t, 0.02);
   }
 
   // ---------- iOS unlock ----------
@@ -377,7 +418,7 @@
     if (!ctx) {
       var AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return null;
-      try { ctx = new AC({ latencyHint: 'interactive' }); } catch (e) { ctx = new AC(); }
+      try { ctx = new AC({ latencyHint: 0 }); } catch (e) { try { ctx = new AC({ latencyHint: 'interactive' }); } catch (e2) { ctx = new AC(); } }
     }
     if (ctx.state !== 'running') { try { ctx.resume(); } catch (e) {} }
     try {
@@ -392,7 +433,9 @@
     return { audio: {
       echoCancellation: tgEcho.checked,
       noiseSuppression: tgNoise.checked,
-      autoGainControl: true
+      autoGainControl: false,
+      channelCount: 1,
+      latency: { ideal: 0 }
     }, video: false };
   }
 
@@ -400,7 +443,7 @@
     if (!stream) return;
     var tr = stream.getAudioTracks()[0];
     if (tr && tr.applyConstraints) {
-      tr.applyConstraints({ echoCancellation: tgEcho.checked, noiseSuppression: tgNoise.checked, autoGainControl: true })
+      tr.applyConstraints({ echoCancellation: tgEcho.checked, noiseSuppression: tgNoise.checked, autoGainControl: false })
         .catch(function () {});
     }
   }
@@ -496,7 +539,7 @@
     if (stream) { stream.getTracks().forEach(function (t) { try { t.stop(); } catch (e) {} }); stream = null; }
     if (nodes) {
       var n = nodes; nodes = null;
-      ['source','hp','lowCut','mid','topCut','dry','preConv','conv','wet','sum','gain','limiter','analyser'].forEach(function (k) {
+      ['source','hp','lp','lowCut','mid','topCut','preConv','conv','wet','gain','shaper','analyser'].forEach(function (k) {
         try { n[k].disconnect(); } catch (e) {}
       });
     }
@@ -635,7 +678,15 @@
   render();
 
   // expose for testing
-  window.__mic = { state: function () { return { active: active, starting: starting, mode: mode, preset: preset, userMuted: userMuted, pttHeld: pttHeld, audible: isAudible(), ctxState: ctx ? ctx.state : null, gain: nodes ? nodes.gain.gain.value : null, hp: nodes ? nodes.hp.frequency.value : null, wet: nodes ? nodes.wet.gain.value : null, mid: nodes ? nodes.mid.gain.value : null, wake: !!wakeLock }; } };
+  window.__mic = { graph: function () {
+      if (!nodes || !ctx) return null;
+            return { hasCompressor: (nodes.gain instanceof DynamicsCompressorNode) || (nodes.shaper instanceof DynamicsCompressorNode), shaper: nodes.shaper instanceof WaveShaperNode,
+               shaperOversample: nodes.shaper.oversample, hallConnected: nodes.hallOn, megaConnected: nodes.megaOn,
+               baseLatency: ctx.baseLatency, outputLatency: ctx.outputLatency, sampleRate: ctx.sampleRate,
+               hp: nodes.hp.frequency.value, lp: nodes.lp.frequency.value,
+               track: stream && stream.getAudioTracks()[0] ? stream.getAudioTracks()[0].getSettings() : null,
+               requested: micConstraints().audio };
+    }, state: function () { return { active: active, starting: starting, mode: mode, preset: preset, userMuted: userMuted, pttHeld: pttHeld, audible: isAudible(), ctxState: ctx ? ctx.state : null, gain: nodes ? nodes.gain.gain.value : null, hp: nodes ? nodes.hp.frequency.value : null, wet: nodes ? nodes.wet.gain.value : null, mid: nodes ? nodes.mid.gain.value : null, wake: !!wakeLock }; } };
 })();
 </script>
 </body>
