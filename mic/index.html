@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b0d14">
+<meta name="description" content="ไมค์สด — พูดใส่ไอโฟน แล้วเสียงออกลำโพงของไอโฟน">
+<title>ไมค์สด</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ไมค์สด">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0d14'/%3E%3Crect x='24' y='10' width='16' height='28' rx='8' fill='%23ff4d6d'/%3E%3Cpath d='M18 30a14 14 0 0 0 28 0' fill='none' stroke='%23fff' stroke-width='4' stroke-linecap='round'/%3E%3Cpath d='M32 44v9M24 53h16' stroke='%23fff' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%230b0d14'/%3E%3Crect x='24' y='10' width='16' height='28' rx='8' fill='%23ff4d6d'/%3E%3Cpath d='M18 30a14 14 0 0 0 28 0' fill='none' stroke='%23fff' stroke-width='4' stroke-linecap='round'/%3E%3Cpath d='M32 44v9M24 53h16' stroke='%23fff' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#0b0d14; --card:#151926; --card2:#1c2133; --line:#262c40;
+    --txt:#f2f4fb; --muted:#9aa3bd; --accent:#ff4d6d; --accent2:#ff8a4d;
+    --ok:#3ddc97; --warn:#ffc857; --off:#6b7390;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue","Sukhumvit Set","Thonburi",sans-serif;
+    -webkit-text-size-adjust:100%}
+  body{min-height:100vh;min-height:100dvh;
+    background:radial-gradient(120% 60% at 50% 0%,#1d1a33 0%,#0f1120 45%,#0b0d14 100%);
+    padding:calc(env(safe-area-inset-top) + 14px) calc(env(safe-area-inset-right) + 16px)
+            calc(env(safe-area-inset-bottom) + 20px) calc(env(safe-area-inset-left) + 16px);
+    -webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  .wrap{max-width:460px;margin:0 auto}
+  header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}
+  h1{font-size:22px;margin:0;font-weight:700;letter-spacing:.2px}
+  h1 small{display:block;font-size:12px;color:var(--muted);font-weight:400;margin-top:2px}
+  .badge{display:inline-flex;align-items:center;gap:7px;padding:7px 12px;border-radius:999px;
+    background:var(--card);border:1px solid var(--line);font-size:13px;font-weight:600;white-space:nowrap}
+  .badge .dot{width:9px;height:9px;border-radius:50%;background:var(--off)}
+  .badge[data-state="live"]{border-color:rgba(255,77,109,.5);color:#ffd3dc}
+  .badge[data-state="live"] .dot{background:var(--accent);box-shadow:0 0 10px var(--accent);animation:blink 1.1s infinite}
+  .badge[data-state="muted"]{color:#ffe7ad;border-color:rgba(255,200,87,.45)}
+  .badge[data-state="muted"] .dot{background:var(--warn)}
+  .badge[data-state="ready"] .dot{background:var(--ok)}
+  .badge[data-state="error"]{color:#ffb3c1;border-color:rgba(255,77,109,.5)}
+  .badge[data-state="error"] .dot{background:var(--accent)}
+  @keyframes blink{50%{opacity:.35}}
+
+  .stage{display:flex;flex-direction:column;align-items:center;margin:14px 0 6px}
+  .micwrap{position:relative;width:230px;height:230px;display:grid;place-items:center}
+  .ring{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+  .ring circle{fill:none;stroke-width:8}
+  .ring .track{stroke:#222739}
+  .ring .lvl{stroke:url(#lg);stroke-linecap:round;transition:stroke-dashoffset .06s linear}
+  .ring .lvl.peak{stroke:#ff3b30}
+  .micbtn{position:relative;width:172px;height:172px;border-radius:50%;border:0;cursor:pointer;
+    background:radial-gradient(circle at 35% 30%,#2b3147,#171b2b 70%);
+    box-shadow:0 10px 30px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.08), 0 0 0 2px #2a3046;
+    color:#cfd5e8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;
+    touch-action:none;-webkit-user-select:none;user-select:none;transition:transform .12s ease, background .2s}
+  .micbtn:active{transform:scale(.97)}
+  .micbtn svg{width:58px;height:58px}
+  .micbtn .lbl{font-size:14px;font-weight:600}
+  .micbtn[data-on="1"]{background:radial-gradient(circle at 35% 30%,#ff6b85,#d81f48 72%);color:#fff;
+    box-shadow:0 10px 34px rgba(255,77,109,.45), inset 0 1px 0 rgba(255,255,255,.25), 0 0 0 2px #ff6b85}
+  .micbtn[data-on="1"][data-muted="1"]{background:radial-gradient(circle at 35% 30%,#4a4152,#2a2633 72%);color:#ffe7ad;
+    box-shadow:0 10px 30px rgba(0,0,0,.5), 0 0 0 2px rgba(255,200,87,.5)}
+  .hint{margin-top:10px;font-size:13px;color:var(--muted);text-align:center;min-height:18px}
+  .meter{display:flex;align-items:center;gap:8px;width:100%;max-width:300px;margin-top:8px}
+  .meter .bar{flex:1;height:8px;border-radius:99px;background:#1d2233;overflow:hidden}
+  .meter .fill{height:100%;width:0%;border-radius:99px;background:linear-gradient(90deg,#3ddc97,#ffc857 70%,#ff4d6d)}
+  .peakflag{font-size:11px;font-weight:700;padding:3px 7px;border-radius:6px;background:#3a1418;color:#ff6b6b;
+    border:1px solid #6b2228;opacity:.18;transition:opacity .1s}
+  .peakflag.on{opacity:1}
+
+  .row-actions{display:flex;gap:10px;margin-top:12px}
+  .mutebtn{flex:1;padding:14px;border-radius:16px;border:1px solid var(--line);background:var(--card);
+    color:var(--txt);font-size:16px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px}
+  .mutebtn:disabled{opacity:.45}
+  .mutebtn[aria-pressed="true"]{background:#ffc857;color:#1a1400;border-color:#ffc857}
+  .stopbtn{padding:14px 16px;border-radius:16px;border:1px solid var(--line);background:var(--card);color:var(--muted);
+    font-size:15px;font-weight:600;cursor:pointer}
+  .stopbtn:disabled{opacity:.4}
+
+  .card{background:rgba(21,25,38,.85);border:1px solid var(--line);border-radius:18px;padding:14px;margin-top:12px}
+  .card h2{font-size:13px;margin:0 0 10px;color:var(--muted);font-weight:600;letter-spacing:.4px}
+  .seg{display:flex;background:#0e111b;border:1px solid var(--line);border-radius:12px;padding:3px;gap:3px}
+  .seg button{flex:1;border:0;background:transparent;color:var(--muted);padding:10px 6px;border-radius:10px;
+    font-size:15px;font-weight:600;cursor:pointer}
+  .seg button[aria-pressed="true"]{background:var(--card2);color:var(--txt);box-shadow:0 1px 0 rgba(255,255,255,.05), 0 2px 8px rgba(0,0,0,.35)}
+  .seg.presets button[aria-pressed="true"]{background:linear-gradient(135deg,#ff4d6d,#ff8a4d);color:#fff}
+
+  .gainhead{display:flex;justify-content:space-between;align-items:baseline}
+  .gainval{font-size:20px;font-weight:700;color:var(--txt)}
+  input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:34px;background:transparent;margin:4px 0 0}
+  input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:99px;
+    background:linear-gradient(90deg,var(--accent) 0%,var(--accent) var(--p,36.7%),#252b3e var(--p,36.7%))}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;border-radius:50%;
+    background:#fff;margin-top:-10px;box-shadow:0 2px 8px rgba(0,0,0,.5)}
+  .ticks{display:flex;justify-content:space-between;font-size:11px;color:var(--off);margin-top:2px}
+  .tip{font-size:12.5px;color:var(--warn);margin-top:8px;line-height:1.45}
+  .note{font-size:12px;color:var(--muted);margin-top:3px;line-height:1.45}
+
+  .toggle{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+  .toggle:first-of-type{border-top:0;padding-top:0}
+  .toggle .t{font-size:15px;font-weight:600}
+  .sw{position:relative;width:52px;height:31px;flex:none}
+  .sw input{opacity:0;width:100%;height:100%;margin:0;position:absolute;inset:0;cursor:pointer;z-index:2}
+  .sw span{position:absolute;inset:0;border-radius:99px;background:#2c3247;transition:background .2s}
+  .sw span::after{content:"";position:absolute;top:3px;left:3px;width:25px;height:25px;border-radius:50%;background:#fff;transition:transform .2s}
+  .sw input:checked + span{background:var(--ok)}
+  .sw input:checked + span::after{transform:translateX(21px)}
+
+  .err{display:none;margin-top:12px;padding:13px 14px;border-radius:14px;background:#2a1219;border:1px solid #6b2233;
+    color:#ffd0d8;font-size:14px;line-height:1.55}
+  .err.show{display:block}
+  .err b{color:#fff}
+  footer{margin-top:16px;text-align:center;font-size:12px;color:var(--off);line-height:1.5}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>ไมค์สด<small>พูดใส่ไอโฟน เสียงออกทางลำโพงของไอโฟน</small></h1>
+    <div class="badge" id="badge" data-state="ready"><span class="dot"></span><span id="badgeText">พร้อมใช้</span></div>
+  </header>
+
+  <div class="stage">
+    <div class="micwrap">
+      <svg class="ring" viewBox="0 0 230 230" aria-hidden="true">
+        <defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3ddc97"/><stop offset=".7" stop-color="#ffc857"/><stop offset="1" stop-color="#ff4d6d"/></linearGradient></defs>
+        <circle class="track" cx="115" cy="115" r="104"></circle>
+        <circle class="lvl" id="ringLvl" cx="115" cy="115" r="104" stroke-dasharray="653.45" stroke-dashoffset="653.45"></circle>
+      </svg>
+      <button class="micbtn" id="micBtn" data-on="0" data-muted="0" aria-label="ปุ่มไมค์">
+        <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="23" y="6" width="18" height="32" rx="9" fill="currentColor"/><path d="M15 30a17 17 0 0 0 34 0" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><path d="M32 47v10M22 57h20" stroke="currentColor" stroke-width="5" stroke-linecap="round"/></svg>
+        <span class="lbl" id="micLbl">แตะเพื่อเปิดไมค์</span>
+      </button>
+    </div>
+    <div class="hint" id="hint">แตะปุ่มไมค์หนึ่งครั้งเพื่อเริ่ม แล้วพูดใส่ไอโฟนได้เลย</div>
+    <div class="meter">
+      <div class="bar"><div class="fill" id="meterFill"></div></div>
+      <div class="peakflag" id="peakFlag">ดังเกิน</div>
+    </div>
+  </div>
+
+  <div class="row-actions">
+    <button class="mutebtn" id="muteBtn" aria-pressed="false" disabled>🔇 ปิดเสียงด่วน</button>
+    <button class="stopbtn" id="stopBtn" disabled>หยุดไมค์</button>
+  </div>
+
+  <div class="err" id="errBox" role="alert"></div>
+
+  <div class="card">
+    <h2>โหมดไมค์</h2>
+    <div class="seg" id="modeSeg">
+      <button data-mode="live" aria-pressed="true">เปิดค้าง</button>
+      <button data-mode="ptt" aria-pressed="false">กดค้างพูด</button>
+    </div>
+    <div class="note" id="modeNote">แตะหนึ่งครั้งเพื่อเปิด แตะอีกครั้งเพื่อปิด</div>
+  </div>
+
+  <div class="card">
+    <div class="gainhead"><h2 style="margin:0">ความดังไมค์</h2><span class="gainval" id="gainVal">110%</span></div>
+    <input type="range" id="gain" min="0" max="300" step="5" value="110" aria-label="ความดังไมค์">
+    <div class="ticks"><span>0%</span><span>100%</span><span>200%</span><span>300%</span></div>
+    <div class="tip" id="gainTip" style="display:none">ถ้าเสียงหอน ให้ลดความดังลงหรือหันลำโพงออกห่างจากปาก</div>
+  </div>
+
+  <div class="card">
+    <h2>โหมดเสียง</h2>
+    <div class="seg presets" id="presetSeg">
+      <button data-preset="normal" aria-pressed="true">ปกติ</button>
+      <button data-preset="megaphone" aria-pressed="false">โทรโข่ง</button>
+      <button data-preset="hall" aria-pressed="false">ก้องเบาๆ</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>กันเสียงหอน</h2>
+    <div class="toggle">
+      <div><div class="t">ตัดเสียงสะท้อน</div><div class="note">ถ้าเสียงเบาเกินไปบน iPhone ลองปิดตัวนี้</div></div>
+      <label class="sw"><input type="checkbox" id="tgEcho" checked><span></span></label>
+    </div>
+    <div class="toggle">
+      <div><div class="t">ลดเสียงรบกวน</div></div>
+      <label class="sw"><input type="checkbox" id="tgNoise" checked><span></span></label>
+    </div>
+    <div class="toggle">
+      <div><div class="t">กรองเสียงทุ้มกันหอน</div><div class="note">ตัดเสียงทุ้มต่ำกว่าประมาณ 140 Hz ที่มักทำให้หอน</div></div>
+      <label class="sw"><input type="checkbox" id="tgHp" checked><span></span></label>
+    </div>
+  </div>
+
+  <footer>เพิ่มลงหน้าจอโฮมได้จากปุ่มแชร์ใน Safari › “เพิ่มไปยังหน้าจอโฮม”<br>ถ้าเสียงหอน ให้ลดความดังหรือถือไอโฟนให้ห่างจากปาก</footer>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var $ = function (id) { return document.getElementById(id); };
+  var micBtn = $('micBtn'), micLbl = $('micLbl'), hint = $('hint');
+  var badge = $('badge'), badgeText = $('badgeText');
+  var muteBtn = $('muteBtn'), stopBtn = $('stopBtn');
+  var gainEl = $('gain'), gainVal = $('gainVal'), gainTip = $('gainTip');
+  var tgEcho = $('tgEcho'), tgNoise = $('tgNoise'), tgHp = $('tgHp');
+  var errBox = $('errBox');
+  var ringLvl = $('ringLvl'), meterFill = $('meterFill'), peakFlag = $('peakFlag');
+  var RING_C = 2 * Math.PI * 104;
+
+  // ---------- state ----------
+  var ctx = null, stream = null, nodes = null;
+  var active = false;        // mic stream running
+  var starting = false;
+  var mode = 'live';         // 'live' | 'ptt'
+  var preset = 'normal';
+  var userMuted = false;     // quick mute
+  var pttHeld = false;
+  var wakeLock = null;
+  var rafId = 0;
+  var levelSmooth = 0;
+  var startToken = 0;
+
+  function setBadge(state, text) { badge.setAttribute('data-state', state); badgeText.textContent = text; }
+  function showError(html) { errBox.innerHTML = html; errBox.classList.add('show'); }
+  function clearError() { errBox.classList.remove('show'); errBox.innerHTML = ''; }
+
+  function isAudible() {
+    if (!active || userMuted) return false;
+    if (mode === 'ptt' && !pttHeld) return false;
+    return true;
+  }
+
+  function render() {
+    var audible = isAudible();
+    micBtn.setAttribute('data-on', active ? '1' : '0');
+    micBtn.setAttribute('data-muted', active && !audible ? '1' : '0');
+    muteBtn.disabled = !active;
+    stopBtn.disabled = !active;
+    muteBtn.setAttribute('aria-pressed', userMuted ? 'true' : 'false');
+    muteBtn.innerHTML = userMuted ? '🔊 เปิดเสียง' : '🔇 ปิดเสียงด่วน';
+
+    if (!active) {
+      micLbl.textContent = mode === 'ptt' ? 'กดค้างเพื่อพูด' : 'แตะเพื่อเปิดไมค์';
+      if (!errBox.classList.contains('show')) setBadge(starting ? 'ready' : 'ready', starting ? 'กำลังเปิดไมค์…' : 'พร้อมใช้');
+      hint.textContent = mode === 'ptt'
+        ? 'กดปุ่มไมค์ค้างไว้แล้วพูด ปล่อยเพื่อหยุดส่งเสียง'
+        : 'แตะปุ่มไมค์หนึ่งครั้งเพื่อเริ่ม แล้วพูดใส่ไอโฟนได้เลย';
+      return;
+    }
+    if (userMuted) {
+      setBadge('muted', 'ปิดเสียงชั่วคราว');
+      micLbl.textContent = 'ปิดเสียงอยู่';
+      hint.textContent = 'กด “เปิดเสียง” เพื่อให้เสียงกลับมา';
+    } else if (mode === 'ptt' && !pttHeld) {
+      setBadge('muted', 'รอการกดพูด');
+      micLbl.textContent = 'กดค้างเพื่อพูด';
+      hint.textContent = 'ไมค์เปิดรออยู่ กดค้างแล้วพูดได้ทันที';
+    } else {
+      setBadge('live', 'กำลังพูด');
+      micLbl.textContent = mode === 'ptt' ? 'ปล่อยเพื่อหยุด' : 'แตะเพื่อปิดไมค์';
+      hint.textContent = 'พูดใส่ไอโฟนได้เลย เสียงจะออกทางลำโพงของไอโฟน';
+    }
+  }
+
+  // ---------- audio graph ----------
+  function makeImpulse(ac, seconds, decay) {
+    var rate = ac.sampleRate, len = Math.floor(rate * seconds);
+    var buf = ac.createBuffer(2, len, rate);
+    for (var ch = 0; ch < 2; ch++) {
+      var d = buf.getChannelData(ch);
+      for (var i = 0; i < len; i++) {
+        var t = i / len;
+        // a few early reflections + decaying noise
+        d[i] = (Math.random() * 2 - 1) * Math.pow(1 - t, decay);
+      }
+      // simple smoothing to soften the tail
+      for (var j = 1; j < len; j++) d[j] = d[j] * 0.6 + d[j - 1] * 0.4;
+    }
+    return buf;
+  }
+
+  function buildGraph(ac, mediaStream) {
+    var source = ac.createMediaStreamSource(mediaStream);
+
+    var hp = ac.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = tgHp.checked ? 140 : 20;
+    hp.Q.value = 0.707;
+
+    // preset EQ
+    var lowCut = ac.createBiquadFilter();   // megaphone: thin out lows
+    lowCut.type = 'highpass'; lowCut.frequency.value = 20;
+    var mid = ac.createBiquadFilter();      // megaphone: mid boost
+    mid.type = 'peaking'; mid.frequency.value = 1800; mid.Q.value = 1.1; mid.gain.value = 0;
+    var topCut = ac.createBiquadFilter();   // megaphone: tame harsh highs
+    topCut.type = 'lowpass'; topCut.frequency.value = 20000;
+
+    var dry = ac.createGain(); dry.gain.value = 1;
+    var conv = ac.createConvolver();
+    conv.buffer = makeImpulse(ac, 1.8, 3.2);
+    var wet = ac.createGain(); wet.gain.value = 0;
+    var preConv = ac.createBiquadFilter();
+    preConv.type = 'highpass'; preConv.frequency.value = 250;
+
+    var sum = ac.createGain();
+
+    var gain = ac.createGain(); gain.gain.value = 0; // fades in via applyOutput
+
+    var limiter = ac.createDynamicsCompressor();
+    limiter.threshold.value = -3;
+    limiter.knee.value = 0;
+    limiter.ratio.value = 20;
+    limiter.attack.value = 0.002;
+    limiter.release.value = 0.12;
+
+    var analyser = ac.createAnalyser();
+    analyser.fftSize = 1024;
+    analyser.smoothingTimeConstant = 0.6;
+
+    source.connect(hp);
+    hp.connect(lowCut);
+    lowCut.connect(mid);
+    mid.connect(topCut);
+    topCut.connect(dry);
+    dry.connect(sum);
+    topCut.connect(preConv);
+    preConv.connect(conv);
+    conv.connect(wet);
+    wet.connect(sum);
+    sum.connect(gain);
+    gain.connect(limiter);
+    limiter.connect(analyser);
+    analyser.connect(ac.destination);
+
+    nodes = { source: source, hp: hp, lowCut: lowCut, mid: mid, topCut: topCut, dry: dry,
+              conv: conv, wet: wet, gain: gain, limiter: limiter, analyser: analyser, sum: sum, preConv: preConv };
+    applyPreset();
+    applyOutput(false);
+  }
+
+  function setParam(param, value, smooth) {
+    if (!ctx) { return; }
+    var t = ctx.currentTime;
+    try {
+      param.cancelScheduledValues(t);
+      if (smooth) param.setTargetAtTime(value, t, 0.015);
+      else { param.setValueAtTime(value, t); param.value = value; }
+    } catch (e) { param.value = value; }
+  }
+
+  function applyOutput(smooth) {
+    if (!nodes) return;
+    var g = Number(gainEl.value) / 100;
+    setParam(nodes.gain.gain, isAudible() ? g : 0, smooth !== false && isAudible());
+  }
+
+  function applyPreset() {
+    if (!nodes || !ctx) return;
+    var t = ctx.currentTime;
+    var mega = preset === 'megaphone', hall = preset === 'hall';
+    nodes.lowCut.frequency.setTargetAtTime(mega ? 450 : 20, t, 0.02);
+    nodes.mid.gain.setTargetAtTime(mega ? 9 : 0, t, 0.02);
+    nodes.topCut.frequency.setTargetAtTime(mega ? 4500 : 20000, t, 0.02);
+    nodes.wet.gain.setTargetAtTime(hall ? 0.32 : 0, t, 0.03);
+    nodes.dry.gain.setTargetAtTime(hall ? 0.95 : 1, t, 0.03);
+  }
+
+  function applyHighpass() {
+    if (!nodes || !ctx) return;
+    nodes.hp.frequency.setTargetAtTime(tgHp.checked ? 140 : 20, ctx.currentTime, 0.02);
+  }
+
+  // ---------- iOS unlock ----------
+  function unlockAudio() {
+    if (navigator.audioSession) {
+      try { navigator.audioSession.type = 'play-and-record'; } catch (e) {}
+    }
+    if (!ctx) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      try { ctx = new AC({ latencyHint: 'interactive' }); } catch (e) { ctx = new AC(); }
+    }
+    if (ctx.state !== 'running') { try { ctx.resume(); } catch (e) {} }
+    try {
+      var b = ctx.createBuffer(1, 1, 22050);
+      var s = ctx.createBufferSource();
+      s.buffer = b; s.connect(ctx.destination); s.start(0);
+    } catch (e) {}
+    return ctx;
+  }
+
+  function micConstraints() {
+    return { audio: {
+      echoCancellation: tgEcho.checked,
+      noiseSuppression: tgNoise.checked,
+      autoGainControl: true
+    }, video: false };
+  }
+
+  function applyTrackConstraints() {
+    if (!stream) return;
+    var tr = stream.getAudioTracks()[0];
+    if (tr && tr.applyConstraints) {
+      tr.applyConstraints({ echoCancellation: tgEcho.checked, noiseSuppression: tgNoise.checked, autoGainControl: true })
+        .catch(function () {});
+    }
+  }
+
+  // ---------- wake lock ----------
+  function requestWake() {
+    if (!('wakeLock' in navigator)) return;
+    navigator.wakeLock.request('screen').then(function (w) {
+      wakeLock = w;
+      w.addEventListener('release', function () { if (wakeLock === w) wakeLock = null; });
+      if (!active) releaseWake();
+    }).catch(function () {});
+  }
+  function releaseWake() {
+    if (wakeLock) { try { wakeLock.release(); } catch (e) {} wakeLock = null; }
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible' && active) {
+      requestWake();
+      if (ctx && ctx.state !== 'running') { try { ctx.resume(); } catch (e) {} }
+    }
+  });
+
+  // ---------- start / stop ----------
+  function supportError() {
+    if (!window.isSecureContext) {
+      return '<b>ต้องเปิดผ่านลิงก์ https</b><br>ไมค์ใช้ได้เฉพาะหน้าเว็บแบบ https เท่านั้น กรุณาเปิดลิงก์ที่ขึ้นต้นด้วย https://';
+    }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      return '<b>เบราว์เซอร์นี้ใช้ไมค์ไม่ได้</b><br>กรุณาเปิดลิงก์นี้ใน Safari บน iPhone (ไม่ใช่ในแอปแชต) หรืออัปเดต iOS เป็นเวอร์ชันใหม่';
+    }
+    if (!(window.AudioContext || window.webkitAudioContext)) {
+      return '<b>เบราว์เซอร์นี้ไม่รองรับระบบเสียง</b><br>กรุณาเปิดใน Safari บน iPhone';
+    }
+    return null;
+  }
+
+  function start() {
+    if (active || starting) return;
+    clearError();
+    var se = supportError();
+    if (se) { showError(se); setBadge('error', 'ใช้ไม่ได้'); return; }
+
+    unlockAudio(); // synchronous inside the gesture
+    starting = true;
+    var token = ++startToken;
+    render();
+
+    navigator.mediaDevices.getUserMedia(micConstraints()).then(function (ms) {
+      if (token !== startToken) { ms.getTracks().forEach(function (t) { t.stop(); }); return; }
+      stream = ms;
+      var finish = function () {
+        starting = false;
+        active = true;
+        userMuted = false;
+        buildGraph(ctx, ms);
+        requestWake();
+        startMeter();
+        render();
+      };
+      if (ctx.state !== 'running') {
+        ctx.resume().then(finish, finish);
+      } else finish();
+
+      ms.getAudioTracks().forEach(function (t) {
+        t.addEventListener('ended', function () { if (active) { stop(); } });
+      });
+    }).catch(function (err) {
+      if (token !== startToken) return;
+      starting = false;
+      var name = err && err.name;
+      if (name === 'NotAllowedError' || name === 'PermissionDeniedError' || name === 'SecurityError') {
+        showError('<b>ยังไม่ได้อนุญาตให้ใช้ไมค์</b><br>1. เปิดแอป <b>ตั้งค่า</b> › <b>Safari</b> › <b>ไมโครโฟน</b> แล้วเลือก “อนุญาต”<br>2. หรือไปที่ <b>ตั้งค่า</b> › <b>ความเป็นส่วนตัวและความปลอดภัย</b> › <b>ไมโครโฟน</b> แล้วเปิดให้ Safari<br>3. กลับมาที่หน้านี้แล้วแตะปุ่มไมค์อีกครั้ง ถ้ามีหน้าต่างถามให้กด “อนุญาต”');
+      } else if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+        showError('<b>ไม่พบไมโครโฟน</b><br>ตรวจสอบว่าไอโฟนไม่ได้ต่ออุปกรณ์เสียงอื่นที่ไม่มีไมค์ แล้วลองใหม่');
+      } else if (name === 'NotReadableError' || name === 'TrackStartError') {
+        showError('<b>เปิดไมค์ไม่ได้ตอนนี้</b><br>อาจมีแอปอื่นใช้ไมค์อยู่ (เช่น โทรศัพท์หรือวิดีโอคอล) ให้ปิดแอปนั้นแล้วลองใหม่');
+      } else {
+        showError('<b>เปิดไมค์ไม่สำเร็จ</b><br>ลองโหลดหน้านี้ใหม่แล้วแตะปุ่มไมค์อีกครั้ง' + (name ? ' (' + name + ')' : ''));
+      }
+      setBadge('error', 'เปิดไมค์ไม่ได้');
+      render();
+      setBadge('error', 'เปิดไมค์ไม่ได้');
+    });
+  }
+
+  function stop() {
+    startToken++;
+    starting = false;
+    active = false;
+    pttHeld = false;
+    userMuted = false;
+    if (stream) { stream.getTracks().forEach(function (t) { try { t.stop(); } catch (e) {} }); stream = null; }
+    if (nodes) {
+      var n = nodes; nodes = null;
+      ['source','hp','lowCut','mid','topCut','dry','preConv','conv','wet','sum','gain','limiter','analyser'].forEach(function (k) {
+        try { n[k].disconnect(); } catch (e) {}
+      });
+    }
+    releaseWake();
+    stopMeter();
+    clearError();
+    render();
+  }
+
+  // ---------- meter ----------
+  var timeBuf = null, peakUntil = 0;
+  function startMeter() {
+    if (rafId) return;
+    timeBuf = new Float32Array(nodes ? nodes.analyser.fftSize : 1024);
+    var loop = function () {
+      rafId = requestAnimationFrame(loop);
+      if (!nodes) return;
+      nodes.analyser.getFloatTimeDomainData(timeBuf);
+      var sum = 0, peak = 0;
+      for (var i = 0; i < timeBuf.length; i++) {
+        var v = timeBuf[i]; sum += v * v;
+        var a = Math.abs(v); if (a > peak) peak = a;
+      }
+      var rms = Math.sqrt(sum / timeBuf.length);
+      var lvl = Math.min(1, Math.pow(rms * 3.2, 0.7));
+      levelSmooth = lvl > levelSmooth ? lvl : levelSmooth * 0.88 + lvl * 0.12;
+      ringLvl.style.strokeDashoffset = String(RING_C * (1 - levelSmooth));
+      meterFill.style.width = (levelSmooth * 100).toFixed(1) + '%';
+      var now = performance.now();
+      if (peak > 0.97) peakUntil = now + 700;
+      var pk = now < peakUntil;
+      peakFlag.classList.toggle('on', pk);
+      ringLvl.classList.toggle('peak', pk);
+    };
+    rafId = requestAnimationFrame(loop);
+  }
+  function stopMeter() {
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = 0; levelSmooth = 0;
+    ringLvl.style.strokeDashoffset = String(RING_C);
+    meterFill.style.width = '0%';
+    peakFlag.classList.remove('on'); ringLvl.classList.remove('peak');
+  }
+
+  // ---------- mic button: pointer handling for both modes ----------
+  var activePointer = null;
+
+  micBtn.addEventListener('pointerdown', function (e) {
+    e.preventDefault();
+    if (activePointer !== null) return;
+    activePointer = e.pointerId;
+    try { micBtn.setPointerCapture(e.pointerId); } catch (err) {}
+
+    if (mode === 'live') {
+      if (active) stop(); else start();
+      return;
+    }
+    // PTT
+    pttHeld = true;
+    if (!active) start();
+    else applyOutput(true);
+    render();
+  });
+
+  function releasePointer(e) {
+    if (activePointer === null || (e && e.pointerId !== activePointer)) return;
+    activePointer = null;
+    if (mode === 'ptt') {
+      pttHeld = false;
+      applyOutput(false); // mute immediately, keep stream warm
+      render();
+    }
+  }
+  micBtn.addEventListener('pointerup', releasePointer);
+  micBtn.addEventListener('pointercancel', releasePointer);
+  micBtn.addEventListener('lostpointercapture', releasePointer);
+  micBtn.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  // keyboard / assistive activation
+  micBtn.addEventListener('click', function (e) {
+    if (e.detail !== 0) return;
+    if (mode === 'live') { if (active) stop(); else start(); }
+    else if (!active) { pttHeld = false; start(); }
+  });
+  ['touchstart','touchmove'].forEach(function (ev) {
+    micBtn.addEventListener(ev, function (e) { e.preventDefault(); }, { passive: false });
+  });
+  window.addEventListener('blur', function () { if (mode === 'ptt' && pttHeld) { activePointer = null; pttHeld = false; applyOutput(false); render(); } });
+
+  // ---------- controls ----------
+  muteBtn.addEventListener('click', function () {
+    if (!active) return;
+    userMuted = !userMuted;
+    applyOutput(false);
+    render();
+  });
+  stopBtn.addEventListener('click', function () { if (active) stop(); });
+
+  function bindSeg(segId, attr, cb) {
+    var seg = $(segId);
+    seg.addEventListener('click', function (e) {
+      var b = e.target.closest('button');
+      if (!b) return;
+      Array.prototype.forEach.call(seg.querySelectorAll('button'), function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+      cb(b.getAttribute(attr));
+    });
+  }
+  bindSeg('modeSeg', 'data-mode', function (m) {
+    mode = m;
+    pttHeld = false;
+    activePointer = null;
+    $('modeNote').textContent = m === 'ptt'
+      ? 'กดปุ่มไมค์ค้างไว้เพื่อพูด ปล่อยนิ้วเพื่อปิดเสียง ไมค์จะยังเปิดรอไว้'
+      : 'แตะหนึ่งครั้งเพื่อเปิด แตะอีกครั้งเพื่อปิด';
+    applyOutput(false);
+    render();
+  });
+  bindSeg('presetSeg', 'data-preset', function (p) { preset = p; applyPreset(); });
+
+  function updateGainUI() {
+    var v = Number(gainEl.value);
+    gainVal.textContent = v + '%';
+    gainEl.style.setProperty('--p', (v / 300 * 100).toFixed(1) + '%');
+    gainTip.style.display = v > 150 ? 'block' : 'none';
+  }
+  gainEl.addEventListener('input', function () { updateGainUI(); applyOutput(true); });
+  updateGainUI();
+
+  tgEcho.addEventListener('change', applyTrackConstraints);
+  tgNoise.addEventListener('change', applyTrackConstraints);
+  tgHp.addEventListener('change', applyHighpass);
+
+  window.addEventListener('pagehide', function () { if (active) stop(); });
+
+  var initErr = supportError();
+  if (initErr) { showError(initErr); setBadge('error', 'ใช้ไม่ได้'); }
+  render();
+
+  // expose for testing
+  window.__mic = { state: function () { return { active: active, starting: starting, mode: mode, preset: preset, userMuted: userMuted, pttHeld: pttHeld, audible: isAudible(), ctxState: ctx ? ctx.state : null, gain: nodes ? nodes.gain.gain.value : null, hp: nodes ? nodes.hp.frequency.value : null, wet: nodes ? nodes.wet.gain.value : null, mid: nodes ? nodes.mid.gain.value : null, wake: !!wakeLock }; } };
+})();
+</script>
+</body>
+</html>
